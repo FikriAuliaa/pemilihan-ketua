@@ -7,7 +7,25 @@ import { useState } from "react";
 import BrandWaves from "@/components/BrandWaves";
 import { inputClass } from "./ui";
 
-export default function LoginForm({ configured }: { configured: boolean }) {
+const COPY = {
+  admin: {
+    title: "CMS Bank Pertanyaan",
+    label: "Password admin",
+  },
+  stage: {
+    title: "Layar Panggung",
+    label: "Password panggung",
+  },
+} as const;
+
+export default function LoginForm({
+  scope,
+  configured,
+}: {
+  scope: "admin" | "stage";
+  configured: boolean;
+}) {
+  const copy = COPY[scope];
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +39,7 @@ export default function LoginForm({ configured }: { configured: boolean }) {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password, scope }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -47,7 +65,7 @@ export default function LoginForm({ configured }: { configured: boolean }) {
           <LockKeyhole className="size-6" aria-hidden />
         </div>
         <h1 className="font-display text-[28px] font-bold leading-9 tracking-tight text-on-surface">
-          CMS Bank Pertanyaan
+          {copy.title}
         </h1>
         <p className="mt-1 text-sm text-on-surface-variant">
           Debat Pemilihan Ketua ITS TV. Khusus panitia.
@@ -61,7 +79,7 @@ export default function LoginForm({ configured }: { configured: boolean }) {
         ) : (
           <>
             <label htmlFor="password" className="mt-6 block text-sm font-semibold text-on-surface">
-              Password admin
+              {copy.label}
             </label>
             <input
               id="password"
@@ -89,12 +107,14 @@ export default function LoginForm({ configured }: { configured: boolean }) {
           </>
         )}
 
-        <Link
-          href="/"
-          className="mt-4 flex min-h-11 items-center justify-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-primary-container"
-        >
-          <ArrowLeft className="size-4" aria-hidden /> Kembali ke layar panggung
-        </Link>
+        {scope === "admin" && (
+          <Link
+            href="/"
+            className="mt-4 flex min-h-11 items-center justify-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-primary-container"
+          >
+            <ArrowLeft className="size-4" aria-hidden /> Kembali ke layar panggung
+          </Link>
+        )}
       </form>
     </main>
   );

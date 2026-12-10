@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 async function AdminGate() {
   if (await isAuthenticated()) return <AdminApp />;
-  return <LoginForm configured={isPasswordConfigured()} />;
+  return <LoginForm scope="admin" configured={isPasswordConfigured()} />;
 }
 
 export default function AdminPage() {

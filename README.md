@@ -12,6 +12,7 @@ npm run dev            # http://localhost:3000
 
 - Layar panggung: `/`
 - CMS panitia: `/admin` (login dengan `ADMIN_PASSWORD` dari `.env`)
+- Layar panggung `/` juga dikunci: login dengan `STAGE_PASSWORD`, atau `ADMIN_PASSWORD` bila `STAGE_PASSWORD` kosong. Password admin selalu bisa membuka panggung.
 
 Data tersimpan di `data/db.json`, yang dibuat otomatis dari `src/lib/seed-data.json` (12 pertanyaan dalam 4 babak) saat pertama kali diakses.
 Jalankan `npm run seed` untuk mengembalikan data ke contoh awal. **Perintah ini menghapus semua perubahan.**

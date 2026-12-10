@@ -40,6 +40,8 @@ export default function Stage() {
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/state", { cache: "no-store" });
+      // Sesi panggung berakhir: muat ulang agar formulir login tampil.
+      if (res.status === 401) return window.location.reload();
       if (!res.ok) throw new Error();
       const next: PublicState = await res.json();
       setData(next);
@@ -112,7 +114,10 @@ export default function Stage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ categoryId: activeFilter === "all" ? null : activeFilter }),
     })
-      .then(async (res) => ({ ok: res.ok, body: await res.json() }))
+      .then(async (res) => {
+        if (res.status === 401) window.location.reload();
+        return { ok: res.ok, body: await res.json() };
+      })
       .catch(() => ({ ok: false, body: { error: "Gagal menghubungi server." } }));
 
     const startedAt = performance.now();

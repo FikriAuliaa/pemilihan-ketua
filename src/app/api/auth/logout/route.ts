@@ -1,8 +1,10 @@
-import { SESSION_COOKIE } from "@/lib/auth";
-import { json } from "@/lib/api";
+import { SESSION_COOKIES } from "@/lib/auth";
+import { json, readBody } from "@/lib/api";
 
-export async function POST() {
+/** Keluar dari CMS saja; sesi panggung di perangkat yang sama tetap aktif. */
+export async function POST(req: Request) {
+  const { scope } = await readBody(req);
   const res = json({ ok: true });
-  res.cookies.delete(SESSION_COOKIE);
+  res.cookies.delete(SESSION_COOKIES[scope === "stage" ? "stage" : "admin"]);
   return res;
 }
