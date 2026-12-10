@@ -1,26 +1,85 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Token dari desain ITS TV 2027 (mockup CMS & pengacak). */
+@theme {
+  --font-sans: "Commissioner Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Red Hat Display Variable", "Commissioner Variable", ui-sans-serif, sans-serif;
+  --font-mono: "Source Code Pro Variable", ui-monospace, monospace;
+
+  --color-navy: #002455;
+  --color-royal: #0073ff;
+  --color-cyan: #00b3f7;
+  --color-aqua: #5cd5d5;
+  --color-ice: #dcffff;
+
+  --color-primary: #004d8e;
+  --color-primary-container: #0065b7;
+  --color-on-surface: #001849;
+  --color-on-surface-variant: #414751;
+  --color-outline: #717783;
+  --color-outline-variant: #c1c7d3;
+  --color-surface-low: #f2f3ff;
+  --color-surface-container: #eaedff;
+  --color-surface-high: #e2e7ff;
+  --color-surface-highest: #dae2ff;
+  --color-tertiary: #005656;
+  --color-tertiary-container: #007071;
+  --color-on-tertiary-container: #6ff6f6;
+  --color-error: #ba1a1a;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+  --color-warning: #b45309;
+
+  --radius-sm: 6px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+
+  --ease-card-reveal: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  background: var(--color-ice);
+  color: var(--color-on-surface);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+/* Latar bergradasi khas ITS TV, dipakai di layar panggung, login, dan CMS. */
+.brand-bg {
+  background: linear-gradient(
+    to bottom right,
+    var(--color-ice),
+    color-mix(in oklab, var(--color-aqua) 40%, transparent),
+    color-mix(in oklab, var(--color-cyan) 35%, transparent)
+  );
+  background-color: var(--color-ice);
+}
+
+/* Preflight Tailwind v4 mengembalikan kursor tombol ke default. */
+@layer base {
+  button:not(:disabled),
+  [role="button"],
+  [role="tab"],
+  a[href],
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
 }

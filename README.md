@@ -1,36 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Pengacak Pertanyaan Debat: Pemilihan Ketua ITS TV 2027
 
-## Getting Started
+Layar panggung untuk mengacak pertanyaan debat, plus CMS bank pertanyaan untuk panitia.
 
-First, run the development server:
+## Menjalankan
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env   # lalu isi ADMIN_PASSWORD
+npm run dev            # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- Layar panggung: `/`
+- CMS panitia: `/admin` (login dengan `ADMIN_PASSWORD` dari `.env`)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Data tersimpan di `data/db.json`, yang dibuat otomatis dari `src/lib/seed-data.json` (12 pertanyaan dalam 4 babak) saat pertama kali diakses.
+Jalankan `npm run seed` untuk mengembalikan data ke contoh awal. **Perintah ini menghapus semua perubahan.**
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Setiap pertanyaan punya babak, teks, nama panelis/sumber, durasi bicara (opsional; kosong berarti memakai durasi default di Pengaturan), dan catatan untuk panelis yang hanya tampil di CMS.
+Saat pertanyaan keluar, timer di layar panggung otomatis memakai durasi bicara pertanyaan tersebut.
 
-## Learn More
+## Pintasan keyboard (layar panggung)
 
-To learn more about Next.js, take a look at the following resources:
+| Tombol        | Fungsi                                 |
+| ------------- | -------------------------------------- |
+| Spasi / Enter | Acak pertanyaan                        |
+| 0             | Pilih "Semua Babak"                    |
+| 1–9           | Pilih babak sesuai urutan di tab Babak |
+| S             | Mulai / jeda timer                     |
+| R             | Reset timer                            |
+| T             | Tampilkan / sembunyikan timer          |
+| F             | Layar penuh (Esc untuk keluar)         |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Format impor
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Tempel teks:** satu pertanyaan per baris. Format opsional: `Pertanyaan? | Nama panelis | durasi detik`.
+- **CSV:** kolom `pertanyaan,kategori,panelis,durasi,catatan` (pemisah `,` atau `;`). Babak yang belum ada dibuat otomatis.
+- **JSON:** array teks, atau array objek `{ "pertanyaan": "...", "kategori": "...", "panelis": "...", "durasi": 120, "catatan": "..." }`.

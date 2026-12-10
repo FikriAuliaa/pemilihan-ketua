@@ -1,0 +1,117 @@
+{
+  "settings": {
+    "eventTitle": "DEBAT PEMILIHAN KETUA ITS TV",
+    "subtitle": "[Isi nama kabinet / periode lewat CMS > Pengaturan]",
+    "defaultTimer": 120,
+    "timerPresets": [60, 90, 120, 180],
+    "showTimer": true
+  },
+  "categories": [
+    {
+      "id": "cat-visi",
+      "name": "Visi & Misi",
+      "color": "blue"
+    },
+    {
+      "id": "cat-prod",
+      "name": "Produksi & Teknis",
+      "color": "cyan"
+    },
+    {
+      "id": "cat-lead",
+      "name": "Kepemimpinan",
+      "color": "gold"
+    },
+    {
+      "id": "cat-kasus",
+      "name": "Studi Kasus",
+      "color": "red"
+    }
+  ],
+  "questions": [
+    {
+      "categoryId": "cat-visi",
+      "panelist": "Dewan Pembina ITS TV",
+      "text": "Apa terobosan konkret Anda untuk menjadikan ITS TV sebagai pusat informasi kampus yang paling dipercaya mahasiswa pada 2027?",
+      "duration": 120,
+      "notes": ""
+    },
+    {
+      "categoryId": "cat-visi",
+      "panelist": "Perwakilan BEM ITS",
+      "text": "Bagaimana Anda menyeimbangkan konten jurnalistik kritis dengan konten hiburan kreatif tanpa kehilangan identitas media kampus?",
+      "duration": 120,
+      "notes": ""
+    },
+    {
+      "categoryId": "cat-visi",
+      "panelist": "Alumni ITS TV",
+      "text": "Jika hanya ada satu program unggulan baru yang bisa Anda wujudkan dalam 6 bulan pertama, program apa itu dan mengapa?",
+      "duration": 90,
+      "notes": ""
+    },
+    {
+      "categoryId": "cat-prod",
+      "panelist": "Tim Teknisi Siaran",
+      "text": "Bagaimana strategi Anda menjaga stabilitas siaran langsung acara besar ITS di tengah keterbatasan unit kamera dan audio?",
+      "duration": 120,
+      "notes": ""
+    },
+    {
+      "categoryId": "cat-prod",
+      "panelist": "Divisi Penyiaran",
+      "text": "Standar pascaproduksi seperti apa yang akan Anda terapkan agar waktu tayang liputan berita tidak tertinggal dari media sosial?",
+      "duration": 120,
+      "notes": ""
+    },
+    {
+      "categoryId": "cat-prod",
+      "panelist": "Tim Kreatif",
+      "text": "Bagaimana rencana Anda mengintegrasikan format vertikal dan siaran multi-platform tanpa membebani kru secara berlebihan?",
+      "duration": 90,
+      "notes": ""
+    },
+    {
+      "categoryId": "cat-lead",
+      "panelist": "Badan Pengawas Internal",
+      "text": "Apa langkah nyata Anda mengatasi penurunan motivasi kru di pertengahan semester saat jadwal kuliah dan produksi berbenturan?",
+      "duration": 120,
+      "notes": ""
+    },
+    {
+      "categoryId": "cat-lead",
+      "panelist": "Kadiv SDM 2026",
+      "text": "Bagaimana sistem kaderisasi dan transfer keahlian teknis yang akan Anda bangun agar regenerasi 2027 berjalan mulus?",
+      "duration": 120,
+      "notes": ""
+    },
+    {
+      "categoryId": "cat-lead",
+      "panelist": "Panelis Umum",
+      "text": "Ketika terjadi konflik prioritas antara tim redaksi dan tim teknis menjelang tayang, bagaimana Anda mengambil keputusan?",
+      "duration": 90,
+      "notes": ""
+    },
+    {
+      "categoryId": "cat-kasus",
+      "panelist": "Simulasi Krisis",
+      "text": "Lima menit sebelum siaran langsung wisuda dimulai, encoder utama mengalami gangguan total. Apa instruksi pertama Anda kepada tim?",
+      "duration": 120,
+      "notes": ""
+    },
+    {
+      "categoryId": "cat-kasus",
+      "panelist": "Simulasi Etika",
+      "text": "Sebuah liputan investigasi kampus mendapat tekanan untuk tidak ditayangkan dari pihak internal. Sikap apa yang Anda ambil?",
+      "duration": 180,
+      "notes": ""
+    },
+    {
+      "categoryId": "cat-kasus",
+      "panelist": "Simulasi Anggaran",
+      "text": "Dana operasional tahunan dipotong 30 persen, sementara target produksi tetap sama. Pos mana yang Anda pertahankan dan pangkas?",
+      "duration": 120,
+      "notes": ""
+    }
+  ]
+}
