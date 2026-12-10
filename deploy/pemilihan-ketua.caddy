@@ -1,6 +1,0 @@
-# Blok situs untuk Caddy bersama (komits2025), di-import dari /opt/caddy-sites/.
-# Disalin otomatis oleh GitHub Actions. Ganti domain di sini bila subdomain berubah.
-debat.fikriaulia.web.id {
-	encode zstd gzip
-	reverse_proxy pemilihan-ketua:3000
-}

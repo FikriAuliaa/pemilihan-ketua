@@ -13,7 +13,6 @@ concurrency:
 env:
   IMAGE: ghcr.io/fikriauliaa/pemilihan-ketua
   APP_DIR: /opt/pemilihan-ketua
-  SITES_DIR: /opt/caddy-sites
 
 jobs:
   check:
@@ -88,10 +87,8 @@ jobs:
           printf 'Host vps\n  HostName %s\n  User %s\n  Port %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n' \
             "$VPS_HOST" "$VPS_USER" "$VPS_PORT" > ~/.ssh/config
 
-      - name: Salin compose & blok Caddy
-        run: |
-          scp docker-compose.prod.yml vps:"$APP_DIR/"
-          scp deploy/pemilihan-ketua.caddy vps:"$SITES_DIR/"
+      - name: Salin compose
+        run: scp docker-compose.prod.yml vps:"$APP_DIR/"
 
       - name: Login GHCR di VPS
         env:
@@ -112,8 +109,6 @@ jobs:
           for i in $(seq 1 30); do
             if wget -q -O /dev/null http://127.0.0.1:3100/api/state 2>/dev/null || curl -fsS -o /dev/null http://127.0.0.1:3100/api/state; then
               echo "Aplikasi berjalan: $APP_IMAGE"
-              # Muat ulang Caddy bersama agar blok situs terbaru dipakai (abaikan bila belum terpasang).
-              docker exec komits2025-caddy-1 caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 || true
               docker image prune -f >/dev/null
               exit 0
             fi

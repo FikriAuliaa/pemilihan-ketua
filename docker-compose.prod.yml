@@ -1,7 +1,8 @@
 # Produksi di VPS. Disalin otomatis ke /opt/pemilihan-ketua oleh GitHub Actions.
 # Image dibangun di GitHub Actions dan diambil dari GHCR.
 # ADMIN_PASSWORD diambil dari /opt/pemilihan-ketua/.env.
-# Caddy milik komits2025 meneruskan subdomain ke service ini lewat network "web".
+# Caddy bersama (repo FikriAuliaa/server-proxy) meneruskan debat.fikriaulia.web.id
+# ke service ini lewat network Docker "web" (alias pemilihan-ketua).
 
 services:
   app:
