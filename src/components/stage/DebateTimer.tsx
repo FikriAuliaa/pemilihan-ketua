@@ -1,8 +1,10 @@
 "use client";
 
-import { Maximize2, Minimize2 } from "lucide-react";
+import { Maximize2, Minimize2, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Countdown } from "./useCountdown";
+
+const BUZZER_SRC = "/sounds/buzzer.mp3";
 
 function format(ms: number) {
   const total = Math.ceil(ms / 1000);
@@ -21,7 +23,58 @@ export default function DebateTimer({
   questionText?: string | null;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const prevFinishedRef = useRef<boolean>(false);
+
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+
+  useEffect(() => {
+    const audio = new Audio(BUZZER_SRC);
+    audio.preload = "auto";
+    audioRef.current = audio;
+
+    return () => {
+      audio.pause();
+      audioRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.muted = muted;
+    }
+  }, [muted]);
+
+  const playBuzzer = useCallback(async () => {
+    const audio = audioRef.current;
+    if (!audio || muted) return;
+    try {
+      audio.currentTime = 0;
+      await audio.play();
+      setAutoplayBlocked(false);
+    } catch {
+      // Browser dapat memblokir pemutaran otomatis jika tab belum pernah diinteraksi.
+      setAutoplayBlocked(true);
+    }
+  }, [muted]);
+
+  const seconds = Math.ceil(timer.remainingMs / 1000);
+  const finished = timer.remainingMs === 0;
+  // Merah saat 15 detik terakhir dan ketika waktu habis.
+  const critical = finished || seconds <= 15;
+
+  // Putar buzzer tepat saat transisi dari belum habis -> habis.
+  useEffect(() => {
+    const wasFinished = prevFinishedRef.current;
+    prevFinishedRef.current = finished;
+    if (finished && !wasFinished) {
+      void playBuzzer();
+    } else if (!finished) {
+      setAutoplayBlocked(false);
+    }
+  }, [finished, playBuzzer]);
 
   useEffect(() => {
     const onChange = () => {
@@ -42,11 +95,6 @@ export default function DebateTimer({
       // Browser atau iframe dapat menolak fullscreen jika tidak dipicu gestur langsung.
     }
   }, []);
-
-  const seconds = Math.ceil(timer.remainingMs / 1000);
-  const finished = timer.remainingMs === 0;
-  // Merah saat 15 detik terakhir dan ketika waktu habis.
-  const critical = finished || seconds <= 15;
 
   return (
     <div
@@ -87,33 +135,64 @@ export default function DebateTimer({
           {format(timer.remainingMs)}
         </span>
         {finished && (
-          <span
-            className={`font-semibold text-error ${
-              isFullscreen ? "mt-3 text-xl uppercase tracking-wider" : "text-xs"
-            }`}
-          >
-            Waktu habis
-          </span>
+          <div className={`flex flex-wrap items-center gap-2 ${isFullscreen ? "mt-3 justify-center" : "mt-1"}`}>
+            <span
+              className={`font-semibold text-error ${
+                isFullscreen ? "text-xl uppercase tracking-wider" : "text-xs"
+              }`}
+            >
+              Waktu habis
+            </span>
+            {autoplayBlocked && !muted && (
+              <button
+                type="button"
+                onClick={() => void playBuzzer()}
+                className="rounded-sm bg-error px-2.5 py-1 text-xs font-semibold text-white hover:opacity-90"
+              >
+                Bunyikan Buzzer
+              </button>
+            )}
+          </div>
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={toggleBoxFullscreen}
-        aria-label={isFullscreen ? "Keluar layar penuh timer" : "Layar penuh timer"}
-        title={isFullscreen ? "Keluar layar penuh timer" : "Layar penuh timer"}
-        className={`inline-flex size-11 shrink-0 items-center justify-center rounded-md transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-          isFullscreen
-            ? "border border-white/25 bg-white/10 text-white hover:bg-white/20"
-            : "border border-outline-variant bg-white text-on-surface hover:bg-surface-container"
-        }`}
-      >
-        {isFullscreen ? (
-          <Minimize2 className="size-[18px]" aria-hidden />
-        ) : (
-          <Maximize2 className="size-[18px]" aria-hidden />
-        )}
-      </button>
+      <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setMuted((prev) => !prev)}
+          aria-label={muted ? "Aktifkan suara buzzer" : "Bisukan suara buzzer"}
+          title={muted ? "Aktifkan suara buzzer" : "Bisukan suara buzzer"}
+          className={`inline-flex size-11 items-center justify-center rounded-md transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+            isFullscreen
+              ? "border border-white/25 bg-white/10 text-white hover:bg-white/20"
+              : "border border-outline-variant bg-white text-on-surface hover:bg-surface-container"
+          }`}
+        >
+          {muted ? (
+            <VolumeX className="size-[18px]" aria-hidden />
+          ) : (
+            <Volume2 className="size-[18px]" aria-hidden />
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={toggleBoxFullscreen}
+          aria-label={isFullscreen ? "Keluar layar penuh timer" : "Layar penuh timer"}
+          title={isFullscreen ? "Keluar layar penuh timer" : "Layar penuh timer"}
+          className={`inline-flex size-11 items-center justify-center rounded-md transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+            isFullscreen
+              ? "border border-white/25 bg-white/10 text-white hover:bg-white/20"
+              : "border border-outline-variant bg-white text-on-surface hover:bg-surface-container"
+          }`}
+        >
+          {isFullscreen ? (
+            <Minimize2 className="size-[18px]" aria-hidden />
+          ) : (
+            <Maximize2 className="size-[18px]" aria-hidden />
+          )}
+        </button>
+      </div>
     </div>
   );
 }

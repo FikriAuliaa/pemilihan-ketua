@@ -1,8 +1,8 @@
 "use client";
 
-import { ExternalLink, Pause, Play, RefreshCw, RotateCcw, Timer, WifiOff } from "lucide-react";
+import { ExternalLink, Pause, Play, RefreshCw, RotateCcw, Timer, Volume2, WifiOff } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import BrandWaves from "@/components/BrandWaves";
 import type { PublicLive, PublicState } from "@/lib/types";
 import DebateTimer from "./DebateTimer";
@@ -13,9 +13,29 @@ export default function TimerController() {
   const [offline, setOffline] = useState(false);
   const [customSeconds, setCustomSeconds] = useState("120");
   const [formError, setFormError] = useState<string | null>(null);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const timer = useCountdown(120);
   const { apply: applyTimer } = timer;
+
+  useEffect(() => {
+    const audio = new Audio("/sounds/buzzer.mp3");
+    audio.preload = "auto";
+    previewAudioRef.current = audio;
+    return () => {
+      audio.pause();
+      previewAudioRef.current = null;
+    };
+  }, []);
+
+  function testBuzzer() {
+    const audio = previewAudioRef.current;
+    if (!audio) return;
+    audio.currentTime = 0;
+    void audio.play().catch(() => {
+      // Abaikan jika gagal diputar
+    });
+  }
 
   const loadInitial = useCallback(async () => {
     try {
@@ -204,6 +224,15 @@ export default function TimerController() {
                 >
                   <RotateCcw className="size-[18px]" aria-hidden />
                   Reset Timer
+                </button>
+
+                <button
+                  type="button"
+                  onClick={testBuzzer}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-outline-variant bg-white px-4 text-sm font-semibold text-on-surface transition-colors duration-[120ms] hover:bg-surface-low focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <Volume2 className="size-[18px]" aria-hidden />
+                  Tes Buzzer
                 </button>
               </div>
 
