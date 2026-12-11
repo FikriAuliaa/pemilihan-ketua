@@ -28,7 +28,6 @@ export default function DebateTimer({
 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
   useEffect(() => {
     const audio = new Audio(BUZZER_SRC);
@@ -47,17 +46,13 @@ export default function DebateTimer({
     }
   }, [muted]);
 
-  const playBuzzer = useCallback(async () => {
+  const playBuzzer = useCallback(() => {
     const audio = audioRef.current;
     if (!audio || muted) return;
-    try {
-      audio.currentTime = 0;
-      await audio.play();
-      setAutoplayBlocked(false);
-    } catch {
-      // Browser dapat memblokir pemutaran otomatis jika tab belum pernah diinteraksi.
-      setAutoplayBlocked(true);
-    }
+    audio.currentTime = 0;
+    void audio.play().catch(() => {
+      // Abaikan jika browser memblokir pemutaran otomatis.
+    });
   }, [muted]);
 
   const seconds = Math.ceil(timer.remainingMs / 1000);
@@ -65,12 +60,12 @@ export default function DebateTimer({
   // Merah saat 15 detik terakhir dan ketika waktu habis.
   const critical = finished || seconds <= 15;
 
-  // Putar buzzer tepat saat transisi dari belum habis -> habis.
+  // Putar buzzer tepat saat waktu mencapai 0.
   useEffect(() => {
     const wasFinished = prevFinishedRef.current;
     prevFinishedRef.current = finished;
     if (finished && !wasFinished) {
-      void playBuzzer();
+      playBuzzer();
     }
   }, [finished, playBuzzer]);
 
@@ -133,28 +128,13 @@ export default function DebateTimer({
           {format(timer.remainingMs)}
         </span>
         {finished && (
-          <div
-            className={`flex flex-wrap items-center gap-2 ${
-              isFullscreen ? "mt-3 justify-center" : "mt-1"
+          <span
+            className={`font-semibold text-error ${
+              isFullscreen ? "mt-3 text-xl uppercase tracking-wider" : "text-xs"
             }`}
           >
-            <span
-              className={`font-semibold text-error ${
-                isFullscreen ? "text-xl uppercase tracking-wider" : "text-xs"
-              }`}
-            >
-              Waktu habis
-            </span>
-            {autoplayBlocked && !muted && (
-              <button
-                type="button"
-                onClick={() => void playBuzzer()}
-                className="rounded-sm bg-error px-2.5 py-1 text-xs font-semibold text-white hover:opacity-90"
-              >
-                Bunyikan Buzzer
-              </button>
-            )}
-          </div>
+            Waktu habis
+          </span>
         )}
       </div>
 
