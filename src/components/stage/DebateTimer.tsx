@@ -71,8 +71,6 @@ export default function DebateTimer({
     prevFinishedRef.current = finished;
     if (finished && !wasFinished) {
       void playBuzzer();
-    } else if (!finished) {
-      setAutoplayBlocked(false);
     }
   }, [finished, playBuzzer]);
 
@@ -135,7 +133,11 @@ export default function DebateTimer({
           {format(timer.remainingMs)}
         </span>
         {finished && (
-          <div className={`flex flex-wrap items-center gap-2 ${isFullscreen ? "mt-3 justify-center" : "mt-1"}`}>
+          <div
+            className={`flex flex-wrap items-center gap-2 ${
+              isFullscreen ? "mt-3 justify-center" : "mt-1"
+            }`}
+          >
             <span
               className={`font-semibold text-error ${
                 isFullscreen ? "text-xl uppercase tracking-wider" : "text-xs"
