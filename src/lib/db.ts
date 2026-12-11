@@ -12,6 +12,7 @@ import type {
   PublicState,
   Question,
   Settings,
+  TimerState,
 } from "./types";
 import { CATEGORY_COLORS } from "./colors";
 
@@ -62,7 +63,16 @@ function buildSeed(): Database {
     categories,
     questions,
     live: { drawId: 0, questionId: null, drawnAt: null },
+    timer: freshTimer(seed.settings.defaultTimer),
   };
+}
+
+function freshTimer(seconds: number, version = 0): TimerState {
+  return { version, duration: seconds, remainingMs: seconds * 1000, startedAt: null };
+}
+
+function timerRemaining(t: TimerState, at = Date.now()) {
+  return t.startedAt === null ? t.remainingMs : Math.max(0, t.remainingMs - (at - t.startedAt));
 }
 
 async function writeDb(db: Database) {
@@ -92,6 +102,7 @@ async function loadDb(): Promise<Database> {
       q.duration ??= null;
     }
     db.live ??= { drawId: 0, questionId: null, drawnAt: null };
+    db.timer ??= freshTimer(db.settings.defaultTimer);
     return db;
   } catch {
     // Simpan file yang rusak agar tidak hilang, lalu mulai dari seed.
@@ -132,7 +143,12 @@ function toPublic(q: Question): PublicQuestion {
 
 function publicLive(db: Database): PublicLive {
   const q = db.live.questionId ? db.questions.find((x) => x.id === db.live.questionId) : undefined;
-  return { drawId: db.live.drawId, question: q ? toPublic(q) : null };
+  return {
+    drawId: db.live.drawId,
+    question: q ? toPublic(q) : null,
+    timer: db.timer,
+    serverNow: Date.now(),
+  };
 }
 
 /** Kosongkan layar panggung bila soal yang tampil dihapus atau di-reset. */
@@ -211,7 +227,37 @@ export function drawQuestion(categoryId: string | null) {
     picked.asked = true;
     picked.askedAt = now();
     db.live = { drawId: db.live.drawId + 1, questionId: picked.id, drawnAt: picked.askedAt };
-    return { question: toPublic(picked), drawId: db.live.drawId };
+    // Timer semua layar disetel ke durasi bicara soal ini (atau durasi default), belum berjalan.
+    db.timer = freshTimer(picked.duration ?? db.settings.defaultTimer, db.timer.version + 1);
+    return publicLive(db);
+  });
+}
+
+/* ---------- Timer bersama ---------- */
+
+export function controlTimer(action: unknown, seconds: unknown) {
+  return mutate((db) => {
+    const t = db.timer;
+    const at = Date.now();
+    const left = timerRemaining(t, at);
+    if (action === "start") {
+      if (t.startedAt !== null && left > 0) return publicLive(db);
+      db.timer = {
+        version: t.version + 1,
+        duration: t.duration,
+        remainingMs: left > 0 ? left : t.duration * 1000,
+        startedAt: at,
+      };
+    } else if (action === "pause") {
+      if (t.startedAt === null) return publicLive(db);
+      db.timer = { version: t.version + 1, duration: t.duration, remainingMs: left, startedAt: null };
+    } else if (action === "reset") {
+      const next = seconds === undefined || seconds === null ? t.duration : cleanDuration(seconds);
+      db.timer = freshTimer(next ?? t.duration, t.version + 1);
+    } else {
+      throw new DbError("Aksi timer tidak dikenal.");
+    }
+    return publicLive(db);
   });
 }
 

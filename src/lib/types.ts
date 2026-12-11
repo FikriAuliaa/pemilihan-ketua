@@ -42,6 +42,17 @@ export interface LiveState {
   drawnAt: string | null;
 }
 
+/**
+ * Timer bicara bersama. Saat berjalan, sisa waktu = remainingMs - (sekarang - startedAt),
+ * dihitung dengan jam server. version naik setiap kali timer diubah.
+ */
+export interface TimerState {
+  version: number;
+  duration: number;
+  remainingMs: number;
+  startedAt: number | null;
+}
+
 export interface Database {
   version: 1;
   counter: number;
@@ -49,6 +60,7 @@ export interface Database {
   categories: Category[];
   questions: Question[];
   live: LiveState;
+  timer: TimerState;
 }
 
 export type PublicQuestion = Omit<Question, "notes">;
@@ -56,7 +68,12 @@ export type PublicQuestion = Omit<Question, "notes">;
 export interface PublicLive {
   drawId: number;
   question: PublicQuestion | null;
+  timer: TimerState;
+  /** Jam server (epoch ms) saat respons dibuat, untuk koreksi selisih jam perangkat. */
+  serverNow: number;
 }
+
+export type TimerAction = "start" | "pause" | "reset";
 
 export interface PublicState {
   settings: Settings;

@@ -32,7 +32,7 @@ export default function Stage() {
   const [timerOverride, setTimerOverride] = useState<boolean | null>(null);
 
   const timer = useCountdown(120);
-  const { reset: resetTimer } = timer;
+  const { apply: applyTimer } = timer;
   /** drawId terakhir yang sudah ditampilkan layar ini. null = data awal belum dimuat. */
   const seenDrawId = useRef<number | null>(null);
   const currentRef = useRef<PublicQuestion | null>(null);
@@ -46,16 +46,16 @@ export default function Stage() {
     (q: PublicQuestion | null) => {
       currentRef.current = q;
       setCurrent(q);
-      if (q) resetTimer(q.duration ?? dataRef.current?.settings.defaultTimer);
       const next: Phase = q ? "result" : "idle";
       phaseRef.current = next;
       setPhase(next);
     },
-    [resetTimer],
+    [],
   );
 
   const load = useCallback(async () => {
     try {
+      const sentAt = Date.now();
       const res = await fetch("/api/state", { cache: "no-store" });
       // Sesi panggung berakhir: muat ulang agar formulir login tampil.
       if (res.status === 401) return window.location.reload();
@@ -64,16 +64,16 @@ export default function Stage() {
       dataRef.current = next;
       setData(next);
       setLoadError(null);
+      applyTimer(next.live, sentAt);
       if (seenDrawId.current === null) {
         // Layar yang baru dibuka langsung menampilkan soal yang sedang aktif di layar lain.
         seenDrawId.current = next.live.drawId;
-        resetTimer(next.settings.defaultTimer);
         if (next.live.question) show(next.live.question);
       }
     } catch {
       setLoadError("Tidak dapat memuat data. Periksa koneksi ke server.");
     }
-  }, [resetTimer, show]);
+  }, [applyTimer, show]);
 
   // Muat data awal, lalu sinkronkan berkala agar perubahan dari CMS ikut tampil.
   useEffect(() => {
@@ -120,7 +120,6 @@ export default function Stage() {
       setNotice(null);
       phaseRef.current = "rolling";
       setPhase("rolling");
-      resetTimer();
 
       const startedAt = performance.now();
       let key = 0;
@@ -132,7 +131,7 @@ export default function Stage() {
           if (result.drawId !== undefined) {
             seenDrawId.current = Math.max(seenDrawId.current ?? 0, result.drawId);
           }
-          // Timer mengikuti durasi bicara pertanyaan, atau durasi default dari CMS.
+          // Timer sudah disetel server ke durasi bicara soal ini (lihat drawQuestion).
           show(result.question);
         } else {
           setNotice(result.error ?? "Gagal mengacak pertanyaan.");
@@ -167,7 +166,7 @@ export default function Stage() {
       };
       tick();
     },
-    [resetTimer, show, load, reduceMotion],
+    [show, load, reduceMotion],
   );
 
   const draw = useCallback(() => {
@@ -180,6 +179,7 @@ export default function Stage() {
       return;
     }
 
+    const sentAt = Date.now();
     const request: Promise<RollResult> = fetch("/api/draw", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -188,14 +188,15 @@ export default function Stage() {
       .then(async (res) => {
         if (res.status === 401) window.location.reload();
         const body = await res.json();
-        return res.ok
-          ? { ok: true, question: body.question, drawId: body.drawId }
-          : { ok: false, error: body.error };
+        if (!res.ok) return { ok: false, error: body.error };
+        const live = body as PublicLive;
+        applyTimer(live, sentAt);
+        return { ok: true, question: live.question ?? undefined, drawId: live.drawId };
       })
       .catch(() => ({ ok: false, error: "Gagal menghubungi server." }));
 
     roll(pool, request);
-  }, [data, activeFilter, roll]);
+  }, [data, activeFilter, roll, applyTimer]);
 
   // Sinkron antar perangkat: cek tiap detik apakah layar lain mengacak atau CMS mengosongkan soal.
   useEffect(() => {
@@ -205,10 +206,13 @@ export default function Stage() {
       if (busy || rollingNow() || seenDrawId.current === null) return;
       busy = true;
       try {
+        const sentAt = Date.now();
         const res = await fetch("/api/live", { cache: "no-store" });
         if (res.status === 401) return window.location.reload();
         if (!res.ok) return;
         const live: PublicLive = await res.json();
+        // Timer (mulai/jeda/reset dari layar lain) disamakan setiap detik.
+        applyTimer(live, sentAt);
         // Layar ini mungkin mulai mengacak selagi request berjalan.
         if (rollingNow() || live.drawId <= (seenDrawId.current ?? 0)) return;
         seenDrawId.current = live.drawId;
@@ -228,7 +232,7 @@ export default function Stage() {
     };
     const id = window.setInterval(sync, 1000);
     return () => window.clearInterval(id);
-  }, [roll, show, load]);
+  }, [roll, show, load, applyTimer]);
 
   // Pintasan keyboard. Simpan handler terbaru di ref agar listener cukup dipasang sekali.
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {});
