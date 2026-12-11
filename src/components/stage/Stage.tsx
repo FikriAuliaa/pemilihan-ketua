@@ -4,11 +4,12 @@ import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "framer-
 import { Shuffle, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import BrandWaves from "@/components/BrandWaves";
-import type { PublicQuestion, PublicState } from "@/lib/types";
+import type { PublicLive, PublicQuestion, PublicState } from "@/lib/types";
 import DebateTimer from "./DebateTimer";
 import { useCountdown } from "./useCountdown";
 
 type Phase = "idle" | "rolling" | "result";
+type RollResult = { ok: boolean; question?: PublicQuestion; drawId?: number; error?: string };
 
 const ROLL_DURATION = 1900;
 
@@ -32,10 +33,26 @@ export default function Stage() {
 
   const timer = useCountdown(120);
   const { reset: resetTimer } = timer;
-  const timerInitialized = useRef(false);
+  /** drawId terakhir yang sudah ditampilkan layar ini. null = data awal belum dimuat. */
+  const seenDrawId = useRef<number | null>(null);
+  const currentRef = useRef<PublicQuestion | null>(null);
+  const dataRef = useRef<PublicState | null>(null);
   const rollTimeout = useRef<number | null>(null);
   const phaseRef = useRef<Phase>("idle");
   const reduceMotion = useReducedMotion();
+
+  /** Tampilkan soal (atau kosongkan layar) tanpa animasi. */
+  const show = useCallback(
+    (q: PublicQuestion | null) => {
+      currentRef.current = q;
+      setCurrent(q);
+      if (q) resetTimer(q.duration ?? dataRef.current?.settings.defaultTimer);
+      const next: Phase = q ? "result" : "idle";
+      phaseRef.current = next;
+      setPhase(next);
+    },
+    [resetTimer],
+  );
 
   const load = useCallback(async () => {
     try {
@@ -44,16 +61,19 @@ export default function Stage() {
       if (res.status === 401) return window.location.reload();
       if (!res.ok) throw new Error();
       const next: PublicState = await res.json();
+      dataRef.current = next;
       setData(next);
       setLoadError(null);
-      if (!timerInitialized.current) {
-        timerInitialized.current = true;
+      if (seenDrawId.current === null) {
+        // Layar yang baru dibuka langsung menampilkan soal yang sedang aktif di layar lain.
+        seenDrawId.current = next.live.drawId;
         resetTimer(next.settings.defaultTimer);
+        if (next.live.question) show(next.live.question);
       }
     } catch {
       setLoadError("Tidak dapat memuat data. Periksa koneksi ke server.");
     }
-  }, [resetTimer]);
+  }, [resetTimer, show]);
 
   // Muat data awal, lalu sinkronkan berkala agar perubahan dari CMS ikut tampil.
   useEffect(() => {
@@ -94,7 +114,63 @@ export default function Stage() {
     }
   }, []);
 
-  const draw = useCallback(async () => {
+  /** Animasi acak, lalu berhenti di hasil request (dari layar ini atau dari layar lain). */
+  const roll = useCallback(
+    (pool: PublicQuestion[], request: Promise<RollResult>) => {
+      setNotice(null);
+      phaseRef.current = "rolling";
+      setPhase("rolling");
+      resetTimer();
+
+      const startedAt = performance.now();
+      let key = 0;
+      let lastIndex = -1;
+
+      const finish = async () => {
+        const result = await request;
+        if (result.ok && result.question) {
+          if (result.drawId !== undefined) {
+            seenDrawId.current = Math.max(seenDrawId.current ?? 0, result.drawId);
+          }
+          // Timer mengikuti durasi bicara pertanyaan, atau durasi default dari CMS.
+          show(result.question);
+        } else {
+          setNotice(result.error ?? "Gagal mengacak pertanyaan.");
+          const fallback: Phase = currentRef.current ? "result" : "idle";
+          phaseRef.current = fallback;
+          setPhase(fallback);
+        }
+        setRolling(null);
+        load();
+      };
+
+      if (reduceMotion || pool.length === 0) {
+        // Tanpa teks yang berganti cepat: jeda singkat, lalu langsung tampilkan hasil.
+        rollTimeout.current = window.setTimeout(finish, 900);
+        return;
+      }
+
+      const tick = () => {
+        const elapsed = performance.now() - startedAt;
+        if (elapsed >= ROLL_DURATION) {
+          finish();
+          return;
+        }
+        let index = Math.floor(Math.random() * pool.length);
+        if (pool.length > 1 && index === lastIndex) index = (index + 1) % pool.length;
+        lastIndex = index;
+        key += 1;
+        setRolling({ q: pool[index], key });
+        // Melambat menjelang akhir, seperti slot yang berhenti berputar.
+        const progress = elapsed / ROLL_DURATION;
+        rollTimeout.current = window.setTimeout(tick, 45 + 260 * progress ** 3);
+      };
+      tick();
+    },
+    [resetTimer, show, load, reduceMotion],
+  );
+
+  const draw = useCallback(() => {
     if (phaseRef.current === "rolling" || !data) return;
     const pool = data.questions.filter(
       (q) => activeFilter === "all" || q.categoryId === activeFilter,
@@ -104,67 +180,55 @@ export default function Stage() {
       return;
     }
 
-    setNotice(null);
-    phaseRef.current = "rolling";
-    setPhase("rolling");
-    resetTimer();
-
-    const request = fetch("/api/draw", {
+    const request: Promise<RollResult> = fetch("/api/draw", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ categoryId: activeFilter === "all" ? null : activeFilter }),
     })
       .then(async (res) => {
         if (res.status === 401) window.location.reload();
-        return { ok: res.ok, body: await res.json() };
+        const body = await res.json();
+        return res.ok
+          ? { ok: true, question: body.question, drawId: body.drawId }
+          : { ok: false, error: body.error };
       })
-      .catch(() => ({ ok: false, body: { error: "Gagal menghubungi server." } }));
+      .catch(() => ({ ok: false, error: "Gagal menghubungi server." }));
 
-    const startedAt = performance.now();
-    let key = 0;
-    let lastIndex = -1;
+    roll(pool, request);
+  }, [data, activeFilter, roll]);
 
-    const finish = async () => {
-      const result = await request;
-      if (result.ok && result.body.question) {
-        const picked = result.body.question as PublicQuestion;
-        setCurrent(picked);
-        // Timer mengikuti durasi bicara pertanyaan, atau durasi default dari CMS.
-        resetTimer(picked.duration ?? data.settings.defaultTimer);
-        setPhase("result");
-        phaseRef.current = "result";
-      } else {
-        setNotice(result.body.error ?? "Gagal mengacak pertanyaan.");
-        setPhase(current ? "result" : "idle");
-        phaseRef.current = current ? "result" : "idle";
+  // Sinkron antar perangkat: cek tiap detik apakah layar lain mengacak atau CMS mengosongkan soal.
+  useEffect(() => {
+    let busy = false;
+    const rollingNow = () => phaseRef.current === "rolling";
+    const sync = async () => {
+      if (busy || rollingNow() || seenDrawId.current === null) return;
+      busy = true;
+      try {
+        const res = await fetch("/api/live", { cache: "no-store" });
+        if (res.status === 401) return window.location.reload();
+        if (!res.ok) return;
+        const live: PublicLive = await res.json();
+        // Layar ini mungkin mulai mengacak selagi request berjalan.
+        if (rollingNow() || live.drawId <= (seenDrawId.current ?? 0)) return;
+        seenDrawId.current = live.drawId;
+        const q = live.question;
+        if (!q) {
+          show(null);
+          load();
+          return;
+        }
+        const sameRound = dataRef.current?.questions.filter((x) => x.categoryId === q.categoryId);
+        roll(sameRound?.length ? sameRound : [q], Promise.resolve({ ok: true, question: q }));
+      } catch {
+        // Koneksi putus sementara: dicoba lagi pada detik berikutnya.
+      } finally {
+        busy = false;
       }
-      setRolling(null);
-      load();
     };
-
-    if (reduceMotion) {
-      // Tanpa teks yang berganti cepat: jeda singkat, lalu langsung tampilkan hasil.
-      rollTimeout.current = window.setTimeout(finish, 900);
-      return;
-    }
-
-    const tick = () => {
-      const elapsed = performance.now() - startedAt;
-      if (elapsed >= ROLL_DURATION) {
-        finish();
-        return;
-      }
-      let index = Math.floor(Math.random() * pool.length);
-      if (pool.length > 1 && index === lastIndex) index = (index + 1) % pool.length;
-      lastIndex = index;
-      key += 1;
-      setRolling({ q: pool[index], key });
-      // Melambat menjelang akhir, seperti slot yang berhenti berputar.
-      const progress = elapsed / ROLL_DURATION;
-      rollTimeout.current = window.setTimeout(tick, 45 + 260 * progress ** 3);
-    };
-    tick();
-  }, [data, activeFilter, resetTimer, current, load, reduceMotion]);
+    const id = window.setInterval(sync, 1000);
+    return () => window.clearInterval(id);
+  }, [roll, show, load]);
 
   // Pintasan keyboard. Simpan handler terbaru di ref agar listener cukup dipasang sekali.
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {});

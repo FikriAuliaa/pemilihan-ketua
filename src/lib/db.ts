@@ -7,6 +7,7 @@ import type {
   CategoryColor,
   Database,
   ImportItem,
+  PublicLive,
   PublicQuestion,
   PublicState,
   Question,
@@ -60,6 +61,7 @@ function buildSeed(): Database {
     settings: { ...seed.settings },
     categories,
     questions,
+    live: { drawId: 0, questionId: null, drawnAt: null },
   };
 }
 
@@ -89,6 +91,7 @@ async function loadDb(): Promise<Database> {
       q.panelist ??= "";
       q.duration ??= null;
     }
+    db.live ??= { drawId: 0, questionId: null, drawnAt: null };
     return db;
   } catch {
     // Simpan file yang rusak agar tidak hilang, lalu mulai dari seed.
@@ -127,13 +130,30 @@ function toPublic(q: Question): PublicQuestion {
   return rest;
 }
 
+function publicLive(db: Database): PublicLive {
+  const q = db.live.questionId ? db.questions.find((x) => x.id === db.live.questionId) : undefined;
+  return { drawId: db.live.drawId, question: q ? toPublic(q) : null };
+}
+
+/** Kosongkan layar panggung bila soal yang tampil dihapus atau di-reset. */
+function clearLiveIf(db: Database, gone: (id: string) => boolean) {
+  if (db.live.questionId && gone(db.live.questionId)) {
+    db.live = { drawId: db.live.drawId + 1, questionId: null, drawnAt: null };
+  }
+}
+
 export async function getPublicState(): Promise<PublicState> {
   const db = await readDb();
   return {
     settings: db.settings,
     categories: db.categories,
     questions: db.questions.map(toPublic),
+    live: publicLive(db),
   };
+}
+
+export async function getLive(): Promise<PublicLive> {
+  return publicLive(await readDb());
 }
 
 /* ---------- Validasi ---------- */
@@ -190,7 +210,8 @@ export function drawQuestion(categoryId: string | null) {
     const picked = pool[randomInt(pool.length)];
     picked.asked = true;
     picked.askedAt = now();
-    return toPublic(picked);
+    db.live = { drawId: db.live.drawId + 1, questionId: picked.id, drawnAt: picked.askedAt };
+    return { question: toPublic(picked), drawId: db.live.drawId };
   });
 }
 
@@ -237,6 +258,7 @@ export function deleteCategory(id: string) {
     const removedQuestions = db.questions.filter((q) => q.categoryId === id).length;
     db.categories = db.categories.filter((c) => c.id !== id);
     db.questions = db.questions.filter((q) => q.categoryId !== id);
+    clearLiveIf(db, (qid) => !db.questions.some((q) => q.id === qid));
     return { removedQuestions };
   });
 }
@@ -291,6 +313,7 @@ export function updateQuestion(
     if (typeof input.asked === "boolean") {
       q.asked = input.asked;
       q.askedAt = input.asked ? now() : null;
+      if (!input.asked) clearLiveIf(db, (qid) => qid === id);
     }
     return q;
   });
@@ -303,6 +326,7 @@ export function deleteQuestion(id: string) {
     if (db.questions.length === before) {
       throw new DbError("Pertanyaan tidak ditemukan.", 404);
     }
+    clearLiveIf(db, (qid) => qid === id);
     return { ok: true };
   });
 }
@@ -384,6 +408,7 @@ export function resetQuestions(categoryId: string | null) {
         count += 1;
       }
     }
+    clearLiveIf(db, (qid) => !db.questions.find((q) => q.id === qid)?.asked);
     return { reset: count };
   });
 }

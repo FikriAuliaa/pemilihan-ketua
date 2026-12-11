@@ -35,20 +35,34 @@ export interface Settings {
   showTimer: boolean;
 }
 
+/** Soal yang sedang tampil di semua layar panggung. drawId naik setiap kali berubah. */
+export interface LiveState {
+  drawId: number;
+  questionId: string | null;
+  drawnAt: string | null;
+}
+
 export interface Database {
   version: 1;
   counter: number;
   settings: Settings;
   categories: Category[];
   questions: Question[];
+  live: LiveState;
 }
 
 export type PublicQuestion = Omit<Question, "notes">;
+
+export interface PublicLive {
+  drawId: number;
+  question: PublicQuestion | null;
+}
 
 export interface PublicState {
   settings: Settings;
   categories: Category[];
   questions: PublicQuestion[];
+  live: PublicLive;
 }
 
 export interface ImportItem {
