@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { isAuthenticated, isPasswordConfigured } from "@/lib/auth";
@@ -9,6 +10,8 @@ export const metadata: Metadata = {
 };
 
 async function AdminGate() {
+  // Wajib per permintaan: password hanya ada saat runtime, bukan saat build.
+  await connection();
   if (await isAuthenticated()) return <AdminApp />;
   return <LoginForm scope="admin" configured={isPasswordConfigured()} />;
 }
