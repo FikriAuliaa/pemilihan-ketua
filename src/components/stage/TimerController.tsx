@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, RefreshCw, Timer, WifiOff } from "lucide-react";
+import { ExternalLink, Pause, Play, RefreshCw, RotateCcw, Timer, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import BrandWaves from "@/components/BrandWaves";
@@ -174,45 +174,93 @@ export default function TimerController() {
 
           <DebateTimer
             timer={timer}
-            presets={presets}
             questionCode={activeQuestion?.code ?? null}
             questionText={activeQuestion?.text ?? null}
           />
 
-          <form
-            onSubmit={applyCustomDuration}
-            className="flex flex-col gap-3 rounded-lg border border-outline-variant bg-white p-4 sm:flex-row sm:items-end sm:p-5"
+          <section
+            aria-label="Kontrol timer"
+            className="flex flex-col gap-5 rounded-lg border border-outline-variant bg-white p-4 sm:p-5"
           >
-            <div className="flex-1">
-              <label htmlFor="custom-seconds" className="block text-sm font-semibold text-on-surface">
-                Setel durasi kustom (detik)
-              </label>
-              <p className="text-xs text-on-surface-variant">
-                Mengatur ulang dan menyamakan durasi timer di semua layar (10–1800 detik).
-              </p>
-              <input
-                id="custom-seconds"
-                type="number"
-                min={10}
-                max={1800}
-                value={customSeconds}
-                onChange={(e) => setCustomSeconds(e.target.value)}
-                className="mt-2 min-h-11 w-full rounded-md border border-outline-variant bg-white px-4 py-2 font-mono text-sm text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
-              />
-            </div>
-            <button
-              type="submit"
-              className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              Terapkan Durasi
-            </button>
-          </form>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={timer.toggle}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary px-6 text-sm font-semibold text-white transition-colors duration-[120ms] hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  {timer.running ? (
+                    <Pause className="size-[18px]" aria-hidden />
+                  ) : (
+                    <Play className="size-[18px]" aria-hidden />
+                  )}
+                  {timer.running ? "Jeda Timer" : "Mulai Timer"}
+                </button>
 
-          {formError && (
-            <p role="alert" className="text-sm font-semibold text-error">
-              {formError}
-            </p>
-          )}
+                <button
+                  type="button"
+                  onClick={() => timer.reset()}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-outline-variant bg-surface-low px-4 text-sm font-semibold text-on-surface transition-colors duration-[120ms] hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <RotateCcw className="size-[18px]" aria-hidden />
+                  Reset Timer
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Preset durasi">
+                {presets.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => timer.reset(p)}
+                    aria-pressed={timer.duration === p}
+                    className={`tabular min-h-11 min-w-11 rounded-sm px-2.5 font-mono text-[13px] font-semibold transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                      timer.duration === p
+                        ? "bg-primary text-white"
+                        : "border border-outline-variant bg-surface-low text-on-surface-variant hover:text-primary"
+                    }`}
+                  >
+                    {p}d
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <form
+              onSubmit={applyCustomDuration}
+              className="flex flex-col gap-3 border-t border-outline-variant pt-4 sm:flex-row sm:items-end"
+            >
+              <div className="flex-1">
+                <label htmlFor="custom-seconds" className="block text-sm font-semibold text-on-surface">
+                  Setel durasi kustom (detik)
+                </label>
+                <p className="text-xs text-on-surface-variant">
+                  Mengatur ulang dan menyamakan durasi timer di semua layar (10–1800 detik).
+                </p>
+                <input
+                  id="custom-seconds"
+                  type="number"
+                  min={10}
+                  max={1800}
+                  value={customSeconds}
+                  onChange={(e) => setCustomSeconds(e.target.value)}
+                  className="mt-2 min-h-11 w-full rounded-md border border-outline-variant bg-white px-4 py-2 font-mono text-sm text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                />
+              </div>
+              <button
+                type="submit"
+                className="inline-flex min-h-11 items-center justify-center rounded-md border border-outline-variant bg-surface-low px-5 text-sm font-semibold text-primary transition-colors hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                Terapkan Durasi
+              </button>
+            </form>
+
+            {formError && (
+              <p role="alert" className="text-sm font-semibold text-error">
+                {formError}
+              </p>
+            )}
+          </section>
         </div>
       </main>
     </div>

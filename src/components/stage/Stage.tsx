@@ -208,7 +208,7 @@ export default function Stage() {
         if (res.status === 401) return window.location.reload();
         if (!res.ok) return;
         const live: PublicLive = await res.json();
-        // Timer (mulai/jeda/reset dari layar lain) disamakan setiap detik.
+        // Timer disamakan setiap detik (kontrol timer dilakukan di /timer).
         applyTimer(live, sentAt);
         // Layar ini mungkin mulai mengacak selagi request berjalan.
         if (rollingNow() || live.drawId <= (seenDrawId.current ?? 0)) return;
@@ -231,7 +231,7 @@ export default function Stage() {
     return () => window.clearInterval(id);
   }, [roll, show, load, applyTimer]);
 
-  // Pintasan keyboard. Simpan handler terbaru di ref agar listener cukup dipasang sekali.
+  // Pintasan keyboard layar panggung. Simpan handler terbaru di ref agar listener cukup dipasang sekali.
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     keyHandler.current = (e: KeyboardEvent) => {
@@ -249,8 +249,6 @@ export default function Stage() {
       const key = e.key.toLowerCase();
       if (key === "f") toggleFullscreen();
       else if (key === "t") setTimerOverride(!showTimer);
-      else if (key === "s") timer.toggle();
-      else if (key === "r") timer.reset();
       else if (/^[0-9]$/.test(key) && phaseRef.current !== "rolling") {
         const n = Number(key);
         if (n === 0) setFilter("all");
@@ -428,16 +426,15 @@ export default function Stage() {
               )}
             </AnimatePresence>
 
-            {/* Dok timer & tombol acak */}
+            {/* Tampilan timer & tombol acak */}
             <section
-              aria-label="Kontrol pengacak dan timer bicara"
+              aria-label="Timer bicara dan kontrol pengacak"
               className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12"
             >
               {showTimer && settings && (
                 <div className="lg:col-span-7">
                   <DebateTimer
                     timer={timer}
-                    presets={settings.timerPresets}
                     questionCode={current?.code ?? null}
                     questionText={current?.text ?? null}
                   />
