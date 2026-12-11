@@ -42,16 +42,13 @@ export default function Stage() {
   const reduceMotion = useReducedMotion();
 
   /** Tampilkan soal (atau kosongkan layar) tanpa animasi. */
-  const show = useCallback(
-    (q: PublicQuestion | null) => {
-      currentRef.current = q;
-      setCurrent(q);
-      const next: Phase = q ? "result" : "idle";
-      phaseRef.current = next;
-      setPhase(next);
-    },
-    [],
-  );
+  const show = useCallback((q: PublicQuestion | null) => {
+    currentRef.current = q;
+    setCurrent(q);
+    const next: Phase = q ? "result" : "idle";
+    phaseRef.current = next;
+    setPhase(next);
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -438,7 +435,12 @@ export default function Stage() {
             >
               {showTimer && settings && (
                 <div className="lg:col-span-7">
-                  <DebateTimer timer={timer} presets={settings.timerPresets} />
+                  <DebateTimer
+                    timer={timer}
+                    presets={settings.timerPresets}
+                    questionCode={current?.code ?? null}
+                    questionText={current?.text ?? null}
+                  />
                 </div>
               )}
               <div
