@@ -104,7 +104,12 @@ jobs:
           cd "$APP_DIR"
           export APP_IMAGE
           docker network inspect web >/dev/null 2>&1 || docker network create web
-          docker compose -f docker-compose.prod.yml pull
+          # Pull dari GHCR kadang macet: batasi 4 menit per percobaan, maksimal 3 kali.
+          for attempt in 1 2 3; do
+            timeout 240 docker compose -f docker-compose.prod.yml pull && break
+            [ "$attempt" = 3 ] && { echo "Gagal mengunduh image"; exit 1; }
+            echo "Pull gagal/macet, mencoba lagi ($attempt)..."; sleep 5
+          done
           # Tag lokal "latest" agar restart manual (tanpa APP_IMAGE) tidak perlu login GHCR.
           docker tag "$APP_IMAGE" ghcr.io/fikriauliaa/pemilihan-ketua:latest
           docker compose -f docker-compose.prod.yml up -d --remove-orphans
