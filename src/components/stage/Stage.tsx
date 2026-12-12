@@ -327,19 +327,9 @@ export default function Stage() {
               transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
               className="flex w-full flex-col items-center gap-8 rounded-xl border border-white bg-white/80 px-6 py-12 text-center shadow-xl sm:px-10 sm:py-16"
             >
-              <span className="rounded-full bg-surface-container px-4 py-1.5 font-mono text-xs font-semibold uppercase tracking-widest text-primary sm:text-sm">
-                ITS TV · Layar Panggung
-              </span>
-
               <h1 className="text-balance font-display text-4xl font-extrabold leading-[1.08] tracking-tight text-navy sm:text-6xl md:text-7xl">
                 DEBAT CALON KETUA ITS TV 2027
               </h1>
-
-              {settings?.subtitle && (
-                <p className="max-w-2xl text-base font-medium text-on-surface-variant sm:text-lg">
-                  {settings.subtitle}
-                </p>
-              )}
 
               <button
                 type="button"
