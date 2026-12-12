@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "framer-motion";
-import { Shuffle, WifiOff } from "lucide-react";
+import { Play, Shuffle, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import BrandWaves from "@/components/BrandWaves";
 import type { PublicLive, PublicQuestion, PublicState } from "@/lib/types";
@@ -22,6 +22,7 @@ function questionFontSize(text: string) {
 }
 
 export default function Stage() {
+  const [entered, setEntered] = useState(false);
   const [data, setData] = useState<PublicState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("all");
@@ -39,7 +40,12 @@ export default function Stage() {
   const dataRef = useRef<PublicState | null>(null);
   const rollTimeout = useRef<number | null>(null);
   const phaseRef = useRef<Phase>("idle");
+  const enteredRef = useRef(false);
   const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    enteredRef.current = entered;
+  }, [entered]);
 
   /** Tampilkan soal (atau kosongkan layar) tanpa animasi. */
   const show = useCallback((q: PublicQuestion | null) => {
@@ -63,9 +69,9 @@ export default function Stage() {
       setLoadError(null);
       applyTimer(next.live, sentAt);
       if (seenDrawId.current === null) {
-        // Layar yang baru dibuka langsung menampilkan soal yang sedang aktif di layar lain.
+        // Catat drawId saat ini tanpa otomatis menampilkan pertanyaan saat baru buka layar.
         seenDrawId.current = next.live.drawId;
-        if (next.live.question) show(next.live.question);
+        show(null);
       }
     } catch {
       setLoadError("Tidak dapat memuat data. Periksa koneksi ke server.");
@@ -167,7 +173,7 @@ export default function Stage() {
   );
 
   const draw = useCallback(() => {
-    if (phaseRef.current === "rolling" || !data) return;
+    if (!enteredRef.current || phaseRef.current === "rolling" || !data) return;
     const pool = data.questions.filter(
       (q) => activeFilter === "all" || q.categoryId === activeFilter,
     );
@@ -195,7 +201,7 @@ export default function Stage() {
     roll(pool, request);
   }, [data, activeFilter, roll, applyTimer]);
 
-  // Sinkron antar perangkat: cek tiap detik apakah layar lain mengacak atau CMS mengosongkan soal.
+  // Sinkron antar perangkat: cek tiap detik apakah layar lain mengacak setelah layar ini masuk.
   useEffect(() => {
     let busy = false;
     const rollingNow = () => phaseRef.current === "rolling";
@@ -213,6 +219,7 @@ export default function Stage() {
         // Layar ini mungkin mulai mengacak selagi request berjalan.
         if (rollingNow() || live.drawId <= (seenDrawId.current ?? 0)) return;
         seenDrawId.current = live.drawId;
+        if (!enteredRef.current) return;
         const q = live.question;
         if (!q) {
           show(null);
@@ -235,6 +242,7 @@ export default function Stage() {
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     keyHandler.current = (e: KeyboardEvent) => {
+      if (!enteredRef.current) return;
       const target = e.target as HTMLElement | null;
       if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -274,6 +282,20 @@ export default function Stage() {
     };
   }, []);
 
+  function handleStart() {
+    show(null);
+    setNotice(null);
+    setEntered(true);
+    // Buka konteks audio sejak interaksi klik pertama agar buzzer siap berbunyi.
+    const warmup = new Audio("/sounds/buzzer.mp3");
+    warmup.muted = true;
+    void warmup.play().then(() => {
+      warmup.pause();
+    }).catch(() => {
+      // Abaikan jika browser belum mengizinkan
+    });
+  }
+
   const settings = data?.settings;
   const shown = phase === "rolling" ? rolling?.q : current;
   const shownCategory = shown ? categoryById(shown.categoryId) : undefined;
@@ -297,174 +319,208 @@ export default function Stage() {
       <div className="brand-bg relative flex min-h-dvh flex-1 flex-col overflow-hidden">
         <BrandWaves />
 
-        <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-6 sm:px-6 md:px-8 md:py-8">
-          <h1 className="sr-only">{settings?.eventTitle ?? "Debat Pemilihan Ketua ITS TV"}</h1>
+        {!entered ? (
+          <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6 md:px-8">
+            <motion.section
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+              className="flex w-full flex-col items-center gap-8 rounded-xl border border-white bg-white/80 px-6 py-12 text-center shadow-xl sm:px-10 sm:py-16"
+            >
+              <span className="rounded-full bg-surface-container px-4 py-1.5 font-mono text-xs font-semibold uppercase tracking-widest text-primary sm:text-sm">
+                ITS TV · Layar Panggung
+              </span>
 
-          <div className="flex flex-col gap-6 rounded-xl border border-white bg-white/75 p-4 shadow-xl sm:p-6 md:p-8">
-            {/* Pilihan babak */}
-            <nav aria-label="Pilih kategori babak debat" className="flex justify-center">
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                {[{ id: "all", name: "Semua Babak" }, ...categories].map((c) => {
-                  const active = activeFilter === c.id;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      disabled={isRolling}
-                      onClick={() => setFilter(c.id)}
-                      aria-pressed={active}
-                      className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold transition-colors duration-[120ms] ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 ${
-                        active
-                          ? "bg-primary text-white"
-                          : "border border-outline-variant bg-white text-on-surface hover:bg-surface-low"
+              <h1 className="text-balance font-display text-4xl font-extrabold leading-[1.08] tracking-tight text-navy sm:text-6xl md:text-7xl">
+                DEBAT CALON KETUA ITS TV 2027
+              </h1>
+
+              {settings?.subtitle && (
+                <p className="max-w-2xl text-base font-medium text-on-surface-variant sm:text-lg">
+                  {settings.subtitle}
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={handleStart}
+                className="inline-flex min-h-14 items-center justify-center gap-3 rounded-lg bg-primary px-10 py-4 font-display text-xl font-bold text-white shadow-md transition-colors duration-[120ms] ease-out hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-[0.99]"
+              >
+                <Play className="size-5 fill-current" aria-hidden />
+                Mulai
+              </button>
+            </motion.section>
+          </main>
+        ) : (
+          <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-6 sm:px-6 md:px-8 md:py-8">
+            <h1 className="sr-only">{settings?.eventTitle ?? "DEBAT CALON KETUA ITS TV 2027"}</h1>
+
+            <div className="flex flex-col gap-6 rounded-xl border border-white bg-white/75 p-4 shadow-xl sm:p-6 md:p-8">
+              {/* Pilihan babak */}
+              <nav aria-label="Pilih kategori babak debat" className="flex justify-center">
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {[{ id: "all", name: "Semua Babak" }, ...categories].map((c) => {
+                    const active = activeFilter === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        disabled={isRolling}
+                        onClick={() => setFilter(c.id)}
+                        aria-pressed={active}
+                        className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold transition-colors duration-[120ms] ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 ${
+                          active
+                            ? "bg-primary text-white"
+                            : "border border-outline-variant bg-white text-on-surface hover:bg-surface-low"
+                        }`}
+                      >
+                        {c.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </nav>
+
+              {/* Kartu pertanyaan: titik fokus utama */}
+              <article className="flex min-h-80 flex-col gap-6 rounded-xl border border-outline-variant bg-white p-6 shadow-lg sm:p-8 md:p-12">
+                {shown && (
+                  <header className="flex flex-wrap items-center gap-3 border-b border-outline-variant pb-4">
+                    {shownCategory && (
+                      <span className="whitespace-nowrap rounded-bl-lg rounded-br-sm rounded-tl-sm rounded-tr-lg bg-linear-to-r from-navy to-primary-container px-6 py-1 font-display text-sm font-bold text-white">
+                        {shownCategory.name}
+                      </span>
+                    )}
+                    <span className="tabular font-mono text-[13px] font-semibold text-primary">
+                      {shown.code}
+                    </span>
+                    {isRolling && (
+                      <span className="ml-auto inline-flex items-center gap-2 text-sm font-semibold text-on-surface-variant">
+                        <Shuffle
+                          className="size-4 motion-safe:animate-spin [animation-duration:1.2s]"
+                          aria-hidden
+                        />
+                        Mengacak
+                      </span>
+                    )}
+                  </header>
+                )}
+
+                <div className="flex flex-1 items-center py-4" aria-live="polite">
+                  {isRolling ? (
+                    <div className="relative w-full overflow-hidden">
+                      <AnimatePresence mode="popLayout" initial={false}>
+                        {rolling && (
+                          <motion.p
+                            key={rolling.key}
+                            initial={{ y: 60, opacity: 0, filter: "blur(6px)" }}
+                            animate={{ y: 0, opacity: 0.7, filter: "blur(1.5px)" }}
+                            exit={{ y: -60, opacity: 0, filter: "blur(6px)" }}
+                            transition={{ duration: 0.09, ease: "linear" }}
+                            className="line-clamp-3 font-display font-extrabold leading-tight text-navy"
+                            style={{ fontSize: questionFontSize(rolling.q.text) }}
+                          >
+                            {rolling.q.text}
+                          </motion.p>
+                        )}
+                      </AnimatePresence>
+                      {!rolling && (
+                        <p className="font-display text-3xl font-extrabold text-navy/70 md:text-4xl">
+                          Mengacak pertanyaan...
+                        </p>
+                      )}
+                    </div>
+                  ) : current ? (
+                    <motion.p
+                      key={current.id}
+                      initial={{ opacity: 0, y: 16 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+                      className="text-balance font-display font-extrabold leading-[1.2] tracking-tight text-navy"
+                      style={{ fontSize: questionFontSize(current.text) }}
+                    >
+                      {current.text}
+                    </motion.p>
+                  ) : (
+                    <p
+                      className={`text-balance font-display text-[28px] font-extrabold leading-9 tracking-tight md:text-[44px] md:leading-[54px] ${
+                        loadError && !data ? "text-error" : "text-navy"
                       }`}
                     >
-                      {c.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </nav>
-
-            {/* Kartu pertanyaan: titik fokus utama */}
-            <article className="flex min-h-80 flex-col gap-6 rounded-xl border border-outline-variant bg-white p-6 shadow-lg sm:p-8 md:p-12">
-              {shown && (
-                <header className="flex flex-wrap items-center gap-3 border-b border-outline-variant pb-4">
-                  {shownCategory && (
-                    <span className="whitespace-nowrap rounded-bl-lg rounded-br-sm rounded-tl-sm rounded-tr-lg bg-linear-to-r from-navy to-primary-container px-6 py-1 font-display text-sm font-bold text-white">
-                      {shownCategory.name}
-                    </span>
+                      {idleMessage}
+                    </p>
                   )}
-                  <span className="tabular font-mono text-[13px] font-semibold text-primary">
-                    {shown.code}
-                  </span>
-                  {isRolling && (
-                    <span className="ml-auto inline-flex items-center gap-2 text-sm font-semibold text-on-surface-variant">
-                      <Shuffle
-                        className="size-4 motion-safe:animate-spin [animation-duration:1.2s]"
-                        aria-hidden
-                      />
-                      Mengacak
-                    </span>
-                  )}
-                </header>
-              )}
+                </div>
+              </article>
 
-              <div className="flex flex-1 items-center py-4" aria-live="polite">
-                {isRolling ? (
-                  <div className="relative w-full overflow-hidden">
-                    <AnimatePresence mode="popLayout" initial={false}>
-                      {rolling && (
-                        <motion.p
-                          key={rolling.key}
-                          initial={{ y: 60, opacity: 0, filter: "blur(6px)" }}
-                          animate={{ y: 0, opacity: 0.7, filter: "blur(1.5px)" }}
-                          exit={{ y: -60, opacity: 0, filter: "blur(6px)" }}
-                          transition={{ duration: 0.09, ease: "linear" }}
-                          className="line-clamp-3 font-display font-extrabold leading-tight text-navy"
-                          style={{ fontSize: questionFontSize(rolling.q.text) }}
-                        >
-                          {rolling.q.text}
-                        </motion.p>
-                      )}
-                    </AnimatePresence>
-                    {!rolling && (
-                      <p className="font-display text-3xl font-extrabold text-navy/70 md:text-4xl">
-                        Mengacak pertanyaan...
+              <AnimatePresence>
+                {(offline || notice) && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    className="flex flex-col gap-2"
+                  >
+                    {offline && (
+                      <p
+                        role="alert"
+                        className="flex items-center justify-center gap-2 rounded-md border border-warning/40 bg-white px-4 py-3 text-center text-sm font-semibold text-warning"
+                      >
+                        <WifiOff className="size-4 shrink-0" aria-hidden />
+                        Koneksi ke server terputus. Pengacakan tidak tersimpan sampai koneksi kembali.
                       </p>
                     )}
-                  </div>
-                ) : current ? (
-                  <motion.p
-                    key={current.id}
-                    initial={{ opacity: 0, y: 16 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
-                    className="text-balance font-display font-extrabold leading-[1.2] tracking-tight text-navy"
-                    style={{ fontSize: questionFontSize(current.text) }}
-                  >
-                    {current.text}
-                  </motion.p>
-                ) : (
-                  <p
-                    className={`text-balance font-display text-[28px] font-extrabold leading-9 tracking-tight md:text-[44px] md:leading-[54px] ${
-                      loadError && !data ? "text-error" : "text-navy"
-                    }`}
-                  >
-                    {idleMessage}
-                  </p>
+                    {notice && (
+                      <p
+                        role="status"
+                        className="rounded-md bg-error-container px-4 py-3 text-center text-sm font-semibold text-on-error-container"
+                      >
+                        {notice}
+                      </p>
+                    )}
+                  </motion.div>
                 )}
-              </div>
-            </article>
+              </AnimatePresence>
 
-            <AnimatePresence>
-              {(offline || notice) && (
-                <motion.div
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  className="flex flex-col gap-2"
-                >
-                  {offline && (
-                    <p
-                      role="alert"
-                      className="flex items-center justify-center gap-2 rounded-md border border-warning/40 bg-white px-4 py-3 text-center text-sm font-semibold text-warning"
-                    >
-                      <WifiOff className="size-4 shrink-0" aria-hidden />
-                      Koneksi ke server terputus. Pengacakan tidak tersimpan sampai koneksi kembali.
-                    </p>
-                  )}
-                  {notice && (
-                    <p
-                      role="status"
-                      className="rounded-md bg-error-container px-4 py-3 text-center text-sm font-semibold text-on-error-container"
-                    >
-                      {notice}
-                    </p>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* Tampilan timer & tombol acak */}
-            <section
-              aria-label="Timer bicara dan kontrol pengacak"
-              className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12"
-            >
-              {showTimer && settings && (
-                <div className="lg:col-span-7">
-                  <DebateTimer
-                    timer={timer}
-                    questionCode={current?.code ?? null}
-                    questionText={current?.text ?? null}
-                  />
-                </div>
-              )}
-              <div
-                className={`flex items-stretch ${showTimer ? "lg:col-span-5" : "lg:col-span-12"}`}
+              {/* Tampilan timer & tombol acak */}
+              <section
+                aria-label="Timer bicara dan kontrol pengacak"
+                className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12"
               >
-                <button
-                  type="button"
-                  onClick={draw}
-                  disabled={!data || isRolling || remaining === 0}
-                  className="inline-flex min-h-20 w-full items-center justify-center gap-4 rounded-lg bg-primary px-8 py-6 font-display text-[22px] font-bold leading-7 text-white shadow-md transition-colors duration-[120ms] ease-out hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-[0.99] disabled:bg-surface-high disabled:text-on-surface-variant disabled:shadow-none"
+                {showTimer && settings && (
+                  <div className="lg:col-span-7">
+                    <DebateTimer
+                      timer={timer}
+                      questionCode={current?.code ?? null}
+                      questionText={current?.text ?? null}
+                    />
+                  </div>
+                )}
+                <div
+                  className={`flex items-stretch ${showTimer ? "lg:col-span-5" : "lg:col-span-12"}`}
                 >
-                  <Shuffle
-                    className={`size-7 ${isRolling ? "motion-safe:animate-spin" : ""}`}
-                    aria-hidden
-                  />
-                  {isRolling
-                    ? "Mengacak..."
-                    : scopeEmpty
-                      ? "Belum ada pertanyaan"
-                      : remaining === 0 && data
-                        ? "Pertanyaan habis"
-                        : "Acak Pertanyaan"}
-                </button>
-              </div>
-            </section>
-          </div>
-        </main>
+                  <button
+                    type="button"
+                    onClick={draw}
+                    disabled={!data || isRolling || remaining === 0}
+                    className="inline-flex min-h-20 w-full items-center justify-center gap-4 rounded-lg bg-primary px-8 py-6 font-display text-[22px] font-bold leading-7 text-white shadow-md transition-colors duration-[120ms] ease-out hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-[0.99] disabled:bg-surface-high disabled:text-on-surface-variant disabled:shadow-none"
+                  >
+                    <Shuffle
+                      className={`size-7 ${isRolling ? "motion-safe:animate-spin" : ""}`}
+                      aria-hidden
+                    />
+                    {isRolling
+                      ? "Mengacak..."
+                      : scopeEmpty
+                        ? "Belum ada pertanyaan"
+                        : remaining === 0 && data
+                          ? "Pertanyaan habis"
+                          : "Acak Pertanyaan"}
+                  </button>
+                </div>
+              </section>
+            </div>
+          </main>
+        )}
       </div>
     </MotionConfig>
   );
