@@ -158,20 +158,12 @@ export default function StandaloneTimer() {
               : ""
           }`}
         >
-          <h1
-            className={`font-display text-lg font-bold tracking-tight sm:text-xl ${
-              isFullscreen ? "text-white" : "text-navy"
-            }`}
-          >
-            Timer Mandiri
-          </h1>
-
           <div className="flex flex-col items-center gap-2">
             <span
               className={`tabular font-mono font-bold tracking-tight ${
                 isFullscreen
                   ? "text-[clamp(6rem,22vw,18rem)] leading-none"
-                  : "text-[clamp(4rem,14vw,8.5rem)] leading-none"
+                  : "text-[clamp(4.5rem,15vw,9rem)] leading-none"
               } ${
                 critical
                   ? "text-error"
